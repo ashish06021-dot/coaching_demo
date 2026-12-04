@@ -31,6 +31,16 @@ A full-stack, mobile-first PWA & desktop web application built for **Classes 1 t
 
 ---
 
+## Deploy a 24/7 Live Link for Clients (Render / Railway)
+1. **Render.com (Free Blueprint):**
+   - Sign in at [render.com](https://render.com) with GitHub → **New + → Blueprint** (or **Web Service**) → select `ashish06021-dot/coaching_demo`.
+   - `render.yaml` automatically sets **Node `22.14.0`**, runs `npm install --include=dev && npm run build`, and starts `npm start`.
+   - Once deployed, share the generated `https://coaching-demo.onrender.com` URL directly with your client!
+2. **Railway:**
+   - Sign in at [railway.app](https://railway.app) → **Deploy from GitHub repo** → select `ashish06021-dot/coaching_demo` → generate domain.
+
+---
+
 ## Verified Demo Accounts
 - **Admin (Full Access + Fees):** `admin@vidyaverse.in` / `Admin@123`
 - **Teacher (Academic):** `anand@vidyaverse.in` / `Teacher@123`
