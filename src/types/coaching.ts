@@ -64,6 +64,7 @@ export type PanelTab =
   | 'notifications'
   | 'reports'
   | 'demo-links'
+  | 'reviews'
   | 'settings'
   | 'ai-tutor';
 

@@ -22,6 +22,8 @@ import {
   SettingsView,
 } from './views/SystemExtrasView';
 import { DemoLinksView } from './views/DemoLinksView';
+import { PublicReviewView } from './views/PublicReviewView';
+import { ReviewsView } from './views/ReviewsView';
 import type { PanelTab } from './types/coaching';
 
 const PortalRouter: React.FC = () => {
@@ -86,6 +88,8 @@ const PortalRouter: React.FC = () => {
         return <ReportsAnalyticsView />;
       case 'demo-links':
         return <DemoLinksView />;
+      case 'reviews':
+        return <ReviewsView />;
       case 'settings':
         return <SettingsView />;
       case 'ai-tutor':
@@ -110,6 +114,9 @@ const PortalRouter: React.FC = () => {
 };
 
 export function App() {
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/review')) {
+    return <PublicReviewView />;
+  }
   return (
     <AuthProvider>
       <PortalRouter />

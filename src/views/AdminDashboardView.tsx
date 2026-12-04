@@ -11,6 +11,7 @@ import {
   Download,
   Link2,
   Megaphone,
+  Star,
   TrendingUp,
   Trophy,
   UserCheck,
@@ -84,6 +85,14 @@ export const AdminDashboardView: React.FC<{ onNavigate: (tab: PanelTab) => void 
                   <span>Client Demo Links (10x)</span>
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => onNavigate('reviews')}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-xs font-extrabold text-amber-200 transition"
+              >
+                <Star className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
+                <span>Reviews &amp; QR Share</span>
+              </button>
               <a
                 href={authFileUrl('/api/admin/backup', true)}
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold transition"

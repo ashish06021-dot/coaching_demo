@@ -1182,3 +1182,61 @@ coreRouter.delete('/admin/demo-links/:id', requireAuth, requireRoles('admin'), (
   db.prepare('DELETE FROM demo_links WHERE id = ?').run(linkId);
   res.json({ success: true });
 });
+
+// ───────────────────────────────────────────────────────────────────────────
+// STUDENT & CLIENT REVIEW SYSTEM (Public /review submission + Admin viewer)
+// ───────────────────────────────────────────────────────────────────────────
+coreRouter.post('/reviews', (req, res) => {
+  const rawName = String(req.body?.name || '').trim();
+  const reviewerName = rawName.slice(0, 80) || 'Anonymous';
+  const reviewerRole = String(req.body?.role || 'Client / Student').trim().slice(0, 40) || 'Client / Student';
+  const ratingNum = Number(req.body?.rating);
+  const feedback = String(req.body?.feedback || '').trim();
+  const suggestions = String(req.body?.suggestions || '').trim();
+
+  if (!Number.isInteger(ratingNum) || ratingNum < 1 || ratingNum > 5) {
+    res.status(400).json({ error: 'Please select a star rating between 1 and 5.' });
+    return;
+  }
+  if (!feedback) {
+    res.status(400).json({ error: 'Please enter your written feedback.' });
+    return;
+  }
+
+  const id = `rev-${uuidv4().slice(0, 8)}`;
+  db.prepare(
+    `INSERT INTO coaching_reviews (id, reviewer_name, reviewer_role, rating, feedback, suggestions)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  ).run(id, reviewerName, reviewerRole, ratingNum, feedback.slice(0, 2000), suggestions.slice(0, 2000));
+
+  const admins = db.prepare(`SELECT id FROM users WHERE role = 'admin'`).all() as { id: string }[];
+  createNotificationsForUsers(
+    admins.map((a) => a.id),
+    'announcement',
+    `New ${ratingNum}★ Client Review Received`,
+    `${reviewerName}: "${feedback.slice(0, 90)}${feedback.length > 90 ? '...' : ''}"`,
+    'reviews'
+  );
+  broadcastEvent('data_changed', { scope: 'reviews' });
+
+  const review = db.prepare('SELECT * FROM coaching_reviews WHERE id = ?').get(id);
+  res.json({ success: true, review });
+});
+
+coreRouter.get('/admin/reviews', requireAuth, requireRoles('admin'), (_req, res) => {
+  const reviews = db
+    .prepare('SELECT * FROM coaching_reviews ORDER BY datetime(created_at) DESC')
+    .all() as any[];
+  const total = reviews.length;
+  const avgRating =
+    total > 0 ? Math.round((reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) / total) * 10) / 10 : 0;
+  res.json({ reviews, total, avgRating });
+});
+
+coreRouter.delete('/admin/reviews/:id', requireAuth, requireRoles('admin'), (req: AuthedRequest, res) => {
+  if (!requireDirectAdmin(req, res)) return;
+  const reviewId = String(req.params.id);
+  db.prepare('DELETE FROM coaching_reviews WHERE id = ?').run(reviewId);
+  broadcastEvent('data_changed', { scope: 'reviews' });
+  res.json({ success: true });
+});

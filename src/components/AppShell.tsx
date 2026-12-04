@@ -5,8 +5,10 @@ import {
   BookOpen,
   Bot,
   Calendar,
+  Check,
   CheckSquare,
   ClipboardCheck,
+  Copy,
   CreditCard,
   FileText,
   GraduationCap,
@@ -21,6 +23,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Star,
   Sun,
   Target,
   Trophy,
@@ -62,8 +65,9 @@ export function getNavForRole(role: string, isDemoSession = false): NavItem[] {
     ];
     if (role === 'admin') {
       items.splice(15, 0, { id: 'fees', label: 'Fees & Receipts', shortLabel: 'Fees', icon: CreditCard });
+      items.splice(17, 0, { id: 'reviews', label: 'Client Reviews', shortLabel: 'Reviews', icon: Star });
       if (!isDemoSession) {
-        items.splice(17, 0, { id: 'demo-links', label: 'Demo Links (10x)', shortLabel: 'Links', icon: Link2 });
+        items.splice(18, 0, { id: 'demo-links', label: 'Demo Links (10x)', shortLabel: 'Links', icon: Link2 });
       }
     }
     return items;
@@ -85,6 +89,7 @@ export function getNavForRole(role: string, isDemoSession = false): NavItem[] {
       { id: 'ai-tutor', label: '3D AI Tutor', shortLabel: 'AI Tutor', icon: Bot },
       { id: 'messages', label: 'Teacher Messages', shortLabel: 'Chat', icon: MessageSquare },
       { id: 'notifications', label: 'Notifications', shortLabel: 'Alerts', icon: Bell },
+      { id: 'reviews', label: 'Review Us', shortLabel: 'Review', icon: Star },
     ];
   }
 
@@ -98,6 +103,7 @@ export function getNavForRole(role: string, isDemoSession = false): NavItem[] {
     { id: 'fees', label: 'Fee Status & Receipts', shortLabel: 'Fees', icon: CreditCard },
     { id: 'messages', label: 'Teacher Messages', shortLabel: 'Chat', icon: MessageSquare },
     { id: 'notifications', label: 'Notifications', shortLabel: 'Alerts', icon: Bell },
+    { id: 'reviews', label: 'Review Us', shortLabel: 'Review', icon: Star },
   ];
 }
 
@@ -136,6 +142,17 @@ export const AppShell: React.FC<AppShellProps> = ({
     return saved ? saved === 'dark' : true;
   });
   const [installPrompt, setInstallPrompt] = useState<any>(null);
+  const [copiedReviewLink, setCopiedReviewLink] = useState(false);
+
+  const copyReviewUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/review`);
+      setCopiedReviewLink(true);
+      setTimeout(() => setCopiedReviewLink(false), 2000);
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     const root = document.documentElement;
@@ -259,6 +276,24 @@ export const AppShell: React.FC<AppShellProps> = ({
               <span>DEMO {demoState.opensCount}/{demoState.maxOpens}</span>
             </span>
           )}
+          <a
+            href="/review"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden sm:flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-xs font-extrabold text-amber-600 dark:text-amber-300 transition"
+          >
+            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+            <span>Review Us</span>
+          </a>
+          <button
+            type="button"
+            onClick={copyReviewUrl}
+            className="hidden xl:flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-white/5 hover:border-cyan-400/40 border border-transparent text-xs font-bold transition"
+            title="Copy Shareable Review Link"
+          >
+            {copiedReviewLink ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-cyan-400" />}
+            <span>{copiedReviewLink ? 'Copied!' : 'Copy Review Link'}</span>
+          </button>
           <button
             type="button"
             onClick={onOpenSearch}

@@ -340,5 +340,15 @@ export function initDatabase() {
       last_opened_at TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS coaching_reviews (
+      id TEXT PRIMARY KEY,
+      reviewer_name TEXT NOT NULL DEFAULT 'Anonymous',
+      reviewer_role TEXT NOT NULL DEFAULT 'Client / Student',
+      rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+      feedback TEXT NOT NULL,
+      suggestions TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 }

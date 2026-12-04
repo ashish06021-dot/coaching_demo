@@ -3,6 +3,8 @@ import {
   AlertTriangle,
   ArrowRight,
   Bot,
+  Check,
+  Copy,
   Cpu,
   GraduationCap,
   KeyRound,
@@ -10,6 +12,7 @@ import {
   Lock,
   Mail,
   ShieldCheck,
+  Star,
   Users,
   Zap,
 } from 'lucide-react';
@@ -27,6 +30,17 @@ export const LoginScreen: React.FC = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [copiedReviewLink, setCopiedReviewLink] = useState(false);
+
+  const handleCopyReviewLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/review`);
+      setCopiedReviewLink(true);
+      setTimeout(() => setCopiedReviewLink(false), 2000);
+    } catch {
+      // ignore
+    }
+  };
 
   if (demoState.mode === 'blocked') {
     return (
@@ -177,11 +191,26 @@ export const LoginScreen: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/review"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-xs font-extrabold text-amber-200 transition"
+          >
+            <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+            <span>Review Us</span>
+          </a>
+          <button
+            type="button"
+            onClick={handleCopyReviewLink}
+            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold transition"
+          >
+            {copiedReviewLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-cyan-300" />}
+            <span>{copiedReviewLink ? 'Copied!' : 'Copy Review Link'}</span>
+          </button>
           <button
             type="button"
             onClick={() => selectPanel('teacher', true)}
-            className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold transition"
+            className="hidden md:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold transition"
           >
             <Lock className="w-3.5 h-3.5 text-cyan-400" />
             <span>Portal Sign In</span>
