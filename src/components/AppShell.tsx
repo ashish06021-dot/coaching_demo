@@ -11,6 +11,7 @@ import {
   FileText,
   GraduationCap,
   LayoutDashboard,
+  Link2,
   LogOut,
   Menu,
   MessageSquare,
@@ -38,7 +39,7 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-export function getNavForRole(role: string): NavItem[] {
+export function getNavForRole(role: string, isDemoSession = false): NavItem[] {
   if (role === 'admin' || role === 'teacher') {
     const items: NavItem[] = [
       { id: 'overview', label: 'Overview', shortLabel: 'Overview', icon: LayoutDashboard },
@@ -61,6 +62,9 @@ export function getNavForRole(role: string): NavItem[] {
     ];
     if (role === 'admin') {
       items.splice(15, 0, { id: 'fees', label: 'Fees & Receipts', shortLabel: 'Fees', icon: CreditCard });
+      if (!isDemoSession) {
+        items.splice(17, 0, { id: 'demo-links', label: 'Demo Links (10x)', shortLabel: 'Links', icon: Link2 });
+      }
     }
     return items;
   }
@@ -112,6 +116,8 @@ export const AppShell: React.FC<AppShellProps> = ({
 }) => {
   const {
     user,
+    isDemoSession,
+    demoState,
     logout,
     notifications,
     unreadCount,
@@ -153,7 +159,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   if (!user) return null;
 
-  const navItems = getNavForRole(user.role);
+  const navItems = getNavForRole(user.role, isDemoSession);
   const roleTheme =
     user.role === 'admin' || user.role === 'teacher'
       ? {
@@ -248,6 +254,11 @@ export const AppShell: React.FC<AppShellProps> = ({
         )}
 
         <div className="flex items-center gap-1.5 sm:gap-2">
+          {demoState.mode === 'granted' && (
+            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-mono font-bold text-emerald-500 dark:text-emerald-300">
+              <span>DEMO {demoState.opensCount}/{demoState.maxOpens}</span>
+            </span>
+          )}
           <button
             type="button"
             onClick={onOpenSearch}

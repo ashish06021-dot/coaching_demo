@@ -17,6 +17,7 @@ export interface AuthUser {
 
 export interface AuthedRequest extends Request {
   user?: AuthUser;
+  demoCode?: string;
 }
 
 export function hashPassword(password: string): string {
@@ -35,19 +36,20 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   return crypto.timingSafeEqual(derived, keyBuf);
 }
 
-export function signToken(user: AuthUser): string {
+export function signToken(user: AuthUser, extra?: { demoCode?: string }): string {
   const payload = Buffer.from(
     JSON.stringify({
       sub: user.id,
       role: user.role,
       exp: Date.now() + 1000 * 60 * 60 * 24 * 7,
+      ...(extra?.demoCode ? { demoCode: extra.demoCode } : {}),
     })
   ).toString('base64url');
   const sig = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
 
-export function verifyToken(token: string): { sub: string; role: UserRole; exp: number } | null {
+export function verifyToken(token: string): { sub: string; role: UserRole; exp: number; demoCode?: string } | null {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [payload, sig] = parts;
@@ -64,6 +66,58 @@ export function verifyToken(token: string): { sub: string; role: UserRole; exp: 
   } catch {
     return null;
   }
+}
+
+export function signDemoGrant(code: string, openNumber: number): string {
+  const payload = Buffer.from(
+    JSON.stringify({
+      type: 'demo_grant',
+      code,
+      openNumber,
+      exp: Date.now() + 1000 * 60 * 60 * 12,
+    })
+  ).toString('base64url');
+  const sig = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+export function verifyDemoGrant(grantToken: string): { code: string; openNumber: number } | null {
+  const parts = String(grantToken || '').split('.');
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  const expected = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (parsed.type !== 'demo_grant' || !parsed.code || !parsed.exp || parsed.exp < Date.now()) {
+      return null;
+    }
+    return { code: String(parsed.code), openNumber: Number(parsed.openNumber) || 1 };
+  } catch {
+    return null;
+  }
+}
+
+export function isDirectLocalhost(req: Request): boolean {
+  const host = String(req.headers.host || '').toLowerCase();
+  const isLocalHostHeader =
+    host === 'localhost' ||
+    host.startsWith('localhost:') ||
+    host === '127.0.0.1' ||
+    host.startsWith('127.0.0.1:');
+  const hasProxyHeaders = Boolean(
+    req.headers['cf-ray'] ||
+      req.headers['cf-connecting-ip'] ||
+      req.headers['x-forwarded-for'] ||
+      req.headers['x-forwarded-host']
+  );
+  const ip = req.socket.remoteAddress || '';
+  const isLoopback = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+  return isLocalHostHeader && !hasProxyHeaders && isLoopback;
 }
 
 export function extractToken(req: Request): string | null {
@@ -89,6 +143,15 @@ export function requireAuth(req: AuthedRequest, res: Response, next: NextFunctio
     res.status(401).json({ error: 'Session expired or invalid token.' });
     return;
   }
+  if (decoded.demoCode) {
+    const link = db
+      .prepare('SELECT is_active, opens_count, max_opens FROM demo_links WHERE code = ?')
+      .get(decoded.demoCode) as { is_active: number; opens_count: number; max_opens: number } | undefined;
+    if (!link || link.is_active !== 1 || link.opens_count > link.max_opens) {
+      res.status(401).json({ error: 'This demo link has expired or been disabled.' });
+      return;
+    }
+  }
   const row = db
     .prepare('SELECT id, email, role, full_name, phone, avatar_url FROM users WHERE id = ?')
     .get(decoded.sub) as AuthUser | undefined;
@@ -97,6 +160,7 @@ export function requireAuth(req: AuthedRequest, res: Response, next: NextFunctio
     return;
   }
   req.user = row;
+  req.demoCode = decoded.demoCode;
   next();
 }
 

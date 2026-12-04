@@ -63,8 +63,26 @@ export type PanelTab =
   | 'messages'
   | 'notifications'
   | 'reports'
+  | 'demo-links'
   | 'settings'
   | 'ai-tutor';
+
+export interface DemoPortalAccount {
+  label: string;
+  email: string;
+  note: string;
+}
+
+export interface DemoLinkRecord {
+  id: string;
+  code: string;
+  label: string;
+  max_opens: number;
+  opens_count: number;
+  is_active: number;
+  last_opened_at?: string | null;
+  created_at: string;
+}
 
 export const CLASS_LEVELS = [
   'Class 1',

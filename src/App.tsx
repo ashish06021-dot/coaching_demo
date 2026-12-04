@@ -21,6 +21,7 @@ import {
   ReportsAnalyticsView,
   SettingsView,
 } from './views/SystemExtrasView';
+import { DemoLinksView } from './views/DemoLinksView';
 import type { PanelTab } from './types/coaching';
 
 const PortalRouter: React.FC = () => {
@@ -83,6 +84,8 @@ const PortalRouter: React.FC = () => {
         return <NotificationsCenterView onNavigate={setActiveTab} />;
       case 'reports':
         return <ReportsAnalyticsView />;
+      case 'demo-links':
+        return <DemoLinksView />;
       case 'settings':
         return <SettingsView />;
       case 'ai-tutor':

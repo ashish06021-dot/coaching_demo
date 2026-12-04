@@ -9,6 +9,7 @@ import {
   CreditCard,
   Database,
   Download,
+  Link2,
   Megaphone,
   TrendingUp,
   Trophy,
@@ -26,7 +27,7 @@ import {
 import type { PanelTab } from '../types/coaching';
 
 export const AdminDashboardView: React.FC<{ onNavigate: (tab: PanelTab) => void }> = ({ onNavigate }) => {
-  const { user, notifications, unreadCount, realtimeTick } = useAuth();
+  const { user, isDemoSession, notifications, unreadCount, realtimeTick } = useAuth();
   const [data, setData] = useState<any>(null);
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().slice(0, 10));
 
@@ -73,6 +74,16 @@ export const AdminDashboardView: React.FC<{ onNavigate: (tab: PanelTab) => void 
           </p>
           {user?.role === 'admin' && (
             <div className="flex flex-wrap gap-2 pt-2">
+              {!isDemoSession && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('demo-links')}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-extrabold text-emerald-200 transition"
+                >
+                  <Link2 className="w-3.5 h-3.5 text-emerald-300" />
+                  <span>Client Demo Links (10x)</span>
+                </button>
+              )}
               <a
                 href={authFileUrl('/api/admin/backup', true)}
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold transition"

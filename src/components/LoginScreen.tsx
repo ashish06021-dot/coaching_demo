@@ -1,14 +1,15 @@
 import React, { useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowRight,
   Bot,
   Cpu,
   GraduationCap,
+  KeyRound,
   Layers,
   Lock,
   Mail,
   ShieldCheck,
-  Sparkles,
   Users,
   Zap,
 } from 'lucide-react';
@@ -18,72 +19,56 @@ import { HoloRobotCore, MiniRobotEmblem } from './futuristic/HoloRobotCore';
 
 type PanelChoice = 'teacher' | 'student' | 'parent';
 
-const DEMO_ACCOUNTS: Record<PanelChoice, { label: string; email: string; password: string; note: string }[]> = {
-  teacher: [
-    {
-      label: 'Institute Admin (Full Command + Fees)',
-      email: 'admin@vidyaverse.in',
-      password: 'Admin@123',
-      note: 'Dr. Arvind Verma • Admin',
-    },
-    {
-      label: 'Senior Faculty (Maths & Physics)',
-      email: 'anand@vidyaverse.in',
-      password: 'Teacher@123',
-      note: 'Prof. Anand Kumar • Teacher',
-    },
-  ],
-  student: [
-    {
-      label: 'Class 10 CBSE Student',
-      email: 'aarav@vidyaverse.in',
-      password: 'Student@123',
-      note: 'Aarav Sharma • VV-10-001',
-    },
-    {
-      label: 'Class 12 BSEB Science',
-      email: 'ananya@vidyaverse.in',
-      password: 'Student@123',
-      note: 'Ananya Verma • VV-12-002',
-    },
-    {
-      label: 'Class 12 CBSE Arts',
-      email: 'rohan@vidyaverse.in',
-      password: 'Student@123',
-      note: 'Rohan Singh • VV-12-003',
-    },
-  ],
-  parent: [
-    {
-      label: 'Parent of Aarav (10) & Diya (8)',
-      email: 'rajesh.parent@vidyaverse.in',
-      password: 'Parent@123',
-      note: 'Rajesh Sharma • Multi-Child',
-    },
-    {
-      label: 'Parent of Ananya (12 BSEB)',
-      email: 'sunita.parent@vidyaverse.in',
-      password: 'Parent@123',
-      note: 'Sunita Verma',
-    },
-  ],
-};
-
 export const LoginScreen: React.FC = () => {
-  const { login } = useAuth();
+  const { login, enterDemoAccount, demoState } = useAuth();
   const authBoxRef = useRef<HTMLDivElement>(null);
   const [panel, setPanel] = useState<PanelChoice>('teacher');
-  const [email, setEmail] = useState('admin@vidyaverse.in');
-  const [password, setPassword] = useState('Admin@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  if (demoState.mode === 'blocked') {
+    return (
+      <div className="min-h-screen bg-[#02040a] grid-backdrop text-white relative overflow-hidden flex items-center justify-center p-4">
+        <div className="absolute inset-0">
+          <NeuralCanvas density={36} />
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#02040a]/60 to-[#02040a]" />
+        </div>
+        <div className="relative z-10 max-w-lg w-full cyber-corners servo-rail rounded-3xl bg-gradient-to-b from-[#0b1633]/95 via-[#060d22]/95 to-[#030612] border border-rose-500/45 p-7 sm:p-9 text-center space-y-5 shadow-[0_24px_80px_rgba(244,63,94,0.2)] backdrop-blur-2xl">
+          <div className="w-16 h-16 rounded-2xl bg-rose-500/15 border border-rose-400/40 flex items-center justify-center mx-auto">
+            <AlertTriangle className="w-8 h-8 text-rose-400" />
+          </div>
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/15 border border-rose-400/35 text-[11px] font-mono font-bold text-rose-300">
+              <span>ACCESS LOCKED • DEMO LINK EXPIRED</span>
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-extrabold font-display text-white">
+              Demo Link Limit Reached
+            </h1>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              {demoState.blockReason || 'This limited demo link can no longer be opened.'}
+            </p>
+            <p className="text-xs text-cyan-300/90 font-medium">
+              Is demo link se maximum opens ki limit poori ho chuki hai. Naya demo link pane ke liye administrator se sampark karein.
+            </p>
+          </div>
+          {demoState.maxOpens !== undefined && (
+            <div className="p-3.5 rounded-2xl bg-[#030714] border border-white/10 text-xs font-mono flex items-center justify-between">
+              <span className="text-slate-400">Link Usage Count</span>
+              <span className="font-bold text-rose-300">
+                {demoState.opensCount ?? demoState.maxOpens} / {demoState.maxOpens} Opens Used
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   const selectPanel = (choice: PanelChoice, scroll = false) => {
     setPanel(choice);
     setError('');
-    const first = DEMO_ACCOUNTS[choice][0];
-    setEmail(first.email);
-    setPassword(first.password);
     if (scroll) {
       authBoxRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
@@ -101,6 +86,22 @@ export const LoginScreen: React.FC = () => {
       setSubmitting(false);
     }
   };
+
+  const handleQuickDemoEnter = async (accEmail: string) => {
+    setError('');
+    setSubmitting(true);
+    try {
+      await enterDemoAccount(accEmail, panel);
+    } catch (err: any) {
+      setError(err.message || 'Demo login failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const canQuickEnter =
+    (demoState.mode === 'granted' || Boolean(demoState.localDemoEnabled)) && Boolean(demoState.accounts);
+  const quickAccounts = canQuickEnter && demoState.accounts ? demoState.accounts[panel] || [] : [];
 
   const portals: {
     id: PanelChoice;
@@ -195,6 +196,21 @@ export const LoginScreen: React.FC = () => {
           </button>
         </div>
       </header>
+
+      {/* Limited Demo Status Banner (when opened via /demo/<code>) */}
+      {demoState.mode === 'granted' && (
+        <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-8 pt-4">
+          <div className="px-4 py-2.5 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 backdrop-blur-xl flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 font-bold text-emerald-200">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span>CLIENT DEMO LINK ACTIVE: {demoState.label || 'Client Demo'}</span>
+            </div>
+            <div className="font-mono font-bold text-cyan-200">
+              Open {demoState.opensCount} of {demoState.maxOpens} • {demoState.remaining} opens remaining
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Hero Section */}
       <section className="relative z-10 max-w-7xl mx-auto px-4 sm:px-8 pt-10 pb-8 lg:pt-14 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -362,34 +378,55 @@ export const LoginScreen: React.FC = () => {
           </div>
 
           <div className="md:col-span-5 space-y-2.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-cyan-300">
-              <Layers className="w-3.5 h-3.5" />
-              <span>Quick-Fill {panel} Accounts</span>
-            </div>
-            <div className="space-y-2">
-              {DEMO_ACCOUNTS[panel].map((acc) => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  onClick={() => {
-                    setEmail(acc.email);
-                    setPassword(acc.password);
-                    setError('');
-                  }}
-                  className="w-full flex items-center justify-between p-3 rounded-2xl bg-white/[0.04] hover:bg-blue-500/15 border border-white/10 hover:border-cyan-400/40 text-left transition"
-                >
-                  <div className="min-w-0 pr-2">
-                    <p className="text-xs font-extrabold text-white truncate">{acc.label}</p>
-                    <p className="text-[11px] text-slate-400 truncate">
-                      {acc.note} • {acc.email}
-                    </p>
-                  </div>
-                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg bg-cyan-500/15 text-cyan-300 shrink-0">
-                    Fill
+            {canQuickEnter ? (
+              <>
+                <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-cyan-300">
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>
+                    {demoState.mode === 'granted'
+                      ? `1-Click Demo ${panel} Access`
+                      : `Local ${panel} Quick Access`}
                   </span>
-                </button>
-              ))}
-            </div>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  Click any profile below to enter the {panel} portal directly:
+                </p>
+                <div className="space-y-2">
+                  {quickAccounts.map((acc) => (
+                    <button
+                      key={acc.email}
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => handleQuickDemoEnter(acc.email)}
+                      className="w-full flex items-center justify-between p-3 rounded-2xl bg-white/[0.04] hover:bg-blue-500/15 border border-white/10 hover:border-cyan-400/40 text-left transition disabled:opacity-60"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <p className="text-xs font-extrabold text-white truncate">{acc.label}</p>
+                        <p className="text-[11px] text-slate-400 truncate">
+                          {acc.note} • {acc.email}
+                        </p>
+                      </div>
+                      <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-200 shrink-0">
+                        Open →
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div className="p-4 rounded-2xl bg-white/[0.04] border border-cyan-400/25 space-y-2.5">
+                <div className="flex items-center gap-2 text-xs font-mono font-bold text-cyan-300">
+                  <KeyRound className="w-4 h-4" />
+                  <span>PROTECTED DEMO PORTAL</span>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Client demo access requires a valid <strong>10-open Demo Link</strong> (<code className="text-cyan-300">/demo/...</code>).
+                </p>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Institute Administrators can sign in on the left using their credentials to manage classes and generate limited client demo links.
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </section>

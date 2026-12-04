@@ -1,4 +1,5 @@
-import { Router } from 'express';
+import { Router, type Response } from 'express';
+import crypto from 'node:crypto';
 import multer from 'multer';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -10,9 +11,12 @@ import {
   getStudentForUser,
   getTeacherForUser,
   hashPassword,
+  isDirectLocalhost,
   requireAuth,
   requireRoles,
+  signDemoGrant,
   signToken,
+  verifyDemoGrant,
   verifyPassword,
   canAccessStudent,
 } from './auth.ts';
@@ -41,24 +45,61 @@ const avatarUpload = multer({
 });
 
 // ───────────────────────────────────────────────────────────────────────────
-// AUTHENTICATION & REAL-TIME SSE
+// AUTHENTICATION, LIMITED DEMO LINKS & REAL-TIME SSE
 // ───────────────────────────────────────────────────────────────────────────
-coreRouter.post('/auth/login', (req, res) => {
-  const { email, password, expectedPanel } = req.body;
-  if (!email || !password) {
-    res.status(400).json({ error: 'Email and password are required.' });
-    return;
-  }
+type PortalPanel = 'teacher' | 'student' | 'parent';
 
-  const user = db
-    .prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)')
-    .get(String(email).trim()) as any;
+const DEMO_PORTAL_ACCOUNTS: Record<PortalPanel, { label: string; email: string; note: string }[]> = {
+  teacher: [
+    {
+      label: 'Institute Admin (Full Command + Fees)',
+      email: 'admin@vidyaverse.in',
+      note: 'Dr. Arvind Verma • Admin',
+    },
+    {
+      label: 'Senior Faculty (Maths & Physics)',
+      email: 'anand@vidyaverse.in',
+      note: 'Prof. Anand Kumar • Teacher',
+    },
+  ],
+  student: [
+    {
+      label: 'Class 10 CBSE Student',
+      email: 'aarav@vidyaverse.in',
+      note: 'Aarav Sharma • VV-10-001',
+    },
+    {
+      label: 'Class 12 BSEB Science',
+      email: 'ananya@vidyaverse.in',
+      note: 'Ananya Verma • VV-12-002',
+    },
+    {
+      label: 'Class 12 CBSE Arts',
+      email: 'rohan@vidyaverse.in',
+      note: 'Rohan Singh • VV-12-003',
+    },
+  ],
+  parent: [
+    {
+      label: 'Parent of Aarav (10) & Diya (8)',
+      email: 'rajesh.parent@vidyaverse.in',
+      note: 'Rajesh Sharma • Multi-Child',
+    },
+    {
+      label: 'Parent of Ananya (12 BSEB)',
+      email: 'sunita.parent@vidyaverse.in',
+      note: 'Sunita Verma',
+    },
+  ],
+};
 
-  if (!user || !verifyPassword(String(password), user.password_hash)) {
-    res.status(401).json({ error: 'Invalid email or password.' });
-    return;
-  }
+const ALLOWED_DEMO_EMAILS = new Set(
+  Object.values(DEMO_PORTAL_ACCOUNTS)
+    .flat()
+    .map((acc) => acc.email.toLowerCase())
+);
 
+function sendAuthSession(res: Response, user: any, expectedPanel?: string, demoCode?: string) {
   if (expectedPanel === 'teacher' && user.role !== 'admin' && user.role !== 'teacher') {
     res.status(403).json({ error: 'This account does not belong to the Teacher / Admin Panel.' });
     return;
@@ -81,7 +122,7 @@ coreRouter.post('/auth/login', (req, res) => {
     avatar_url: user.avatar_url,
   };
 
-  const token = signToken(safeUser);
+  const token = signToken(safeUser, demoCode ? { demoCode } : undefined);
   const studentProfile = user.role === 'student' ? getStudentForUser(user.id) : null;
   const teacherProfile = user.role === 'teacher' || user.role === 'admin' ? getTeacherForUser(user.id) : null;
   const children = user.role === 'parent' ? getChildrenForParent(user.id) : [];
@@ -92,7 +133,144 @@ coreRouter.post('/auth/login', (req, res) => {
     studentProfile,
     teacherProfile,
     children,
+    isDemoSession: Boolean(demoCode),
   });
+}
+
+function requireDirectAdmin(req: AuthedRequest, res: Response): boolean {
+  if (req.demoCode) {
+    res.status(403).json({ error: 'Demo link management requires direct administrator sign-in.' });
+    return false;
+  }
+  return true;
+}
+
+coreRouter.post('/auth/login', (req, res) => {
+  const { email, password, expectedPanel } = req.body;
+  if (!email || !password) {
+    res.status(400).json({ error: 'Email and password are required.' });
+    return;
+  }
+
+  const user = db
+    .prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)')
+    .get(String(email).trim()) as any;
+
+  if (!user || !verifyPassword(String(password), user.password_hash)) {
+    res.status(401).json({ error: 'Invalid email or password.' });
+    return;
+  }
+
+  sendAuthSession(res, user, expectedPanel);
+});
+
+coreRouter.get('/auth/local-demo-info', (req, res) => {
+  if (!isDirectLocalhost(req)) {
+    res.json({ localDemoEnabled: false, accounts: null });
+    return;
+  }
+  res.json({ localDemoEnabled: true, accounts: DEMO_PORTAL_ACCOUNTS });
+});
+
+coreRouter.post('/auth/local-demo-enter', (req, res) => {
+  if (!isDirectLocalhost(req)) {
+    res.status(403).json({ error: 'Local quick access is only available directly on localhost.' });
+    return;
+  }
+  const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
+  if (!ALLOWED_DEMO_EMAILS.has(cleanEmail)) {
+    res.status(400).json({ error: 'Selected account is not available for quick demo.' });
+    return;
+  }
+  const user = db.prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)').get(cleanEmail) as any;
+  if (!user) {
+    res.status(404).json({ error: 'Demo account not found.' });
+    return;
+  }
+  sendAuthSession(res, user, req.body?.expectedPanel);
+});
+
+coreRouter.post('/demo-links/open', (req, res) => {
+  const code = String(req.body?.code || '').trim();
+  if (!code) {
+    res.status(400).json({ error: 'Demo link code is required.', status: 'invalid' });
+    return;
+  }
+
+  const result = db
+    .prepare(
+      `UPDATE demo_links
+       SET opens_count = opens_count + 1,
+           last_opened_at = datetime('now')
+       WHERE code = ? AND is_active = 1 AND opens_count < max_opens`
+    )
+    .run(code);
+
+  const row = db.prepare('SELECT * FROM demo_links WHERE code = ?').get(code) as any;
+  if (!row) {
+    res.status(404).json({ error: 'Invalid demo link. Please ask the administrator for a valid link.', status: 'invalid' });
+    return;
+  }
+
+  if (result.changes === 0) {
+    if (row.is_active !== 1) {
+      res.status(410).json({
+        error: 'This demo link has been disabled by the administrator.',
+        status: 'disabled',
+        opensCount: row.opens_count,
+        maxOpens: row.max_opens,
+      });
+      return;
+    }
+    res.status(410).json({
+      error: `Demo link limit reached (${row.opens_count}/${row.max_opens} opens used).`,
+      status: 'exhausted',
+      opensCount: row.opens_count,
+      maxOpens: row.max_opens,
+    });
+    return;
+  }
+
+  const demoGrantToken = signDemoGrant(row.code, row.opens_count);
+  res.json({
+    allowed: true,
+    code: row.code,
+    label: row.label,
+    opensCount: row.opens_count,
+    maxOpens: row.max_opens,
+    remaining: Math.max(0, row.max_opens - row.opens_count),
+    demoGrantToken,
+    accounts: DEMO_PORTAL_ACCOUNTS,
+  });
+});
+
+coreRouter.post('/demo-links/enter', (req, res) => {
+  const { demoGrantToken, email, expectedPanel } = req.body || {};
+  const grant = verifyDemoGrant(String(demoGrantToken || ''));
+  if (!grant) {
+    res.status(401).json({ error: 'Demo access pass expired. Please reopen your demo link.' });
+    return;
+  }
+
+  const link = db.prepare('SELECT * FROM demo_links WHERE code = ?').get(grant.code) as any;
+  if (!link || link.is_active !== 1 || link.opens_count > link.max_opens) {
+    res.status(410).json({ error: 'This demo link has expired or been disabled.' });
+    return;
+  }
+
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!ALLOWED_DEMO_EMAILS.has(cleanEmail)) {
+    res.status(400).json({ error: 'Invalid demo account selected.' });
+    return;
+  }
+
+  const user = db.prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)').get(cleanEmail) as any;
+  if (!user) {
+    res.status(404).json({ error: 'Demo account not found.' });
+    return;
+  }
+
+  sendAuthSession(res, user, expectedPanel, link.code);
 });
 
 coreRouter.get('/auth/me', requireAuth, (req: AuthedRequest, res) => {
@@ -100,7 +278,13 @@ coreRouter.get('/auth/me', requireAuth, (req: AuthedRequest, res) => {
   const studentProfile = user.role === 'student' ? getStudentForUser(user.id) : null;
   const teacherProfile = user.role === 'teacher' || user.role === 'admin' ? getTeacherForUser(user.id) : null;
   const children = user.role === 'parent' ? getChildrenForParent(user.id) : [];
-  res.json({ user, studentProfile, teacherProfile, children });
+  res.json({
+    user,
+    studentProfile,
+    teacherProfile,
+    children,
+    isDemoSession: Boolean(req.demoCode),
+  });
 });
 
 coreRouter.get('/events', requireAuth, (req: AuthedRequest, res) => {
@@ -929,4 +1113,72 @@ coreRouter.get('/admin/backup', requireAuth, requireRoles('admin'), (_req, res) 
 
 coreRouter.get('/admin/backup-db', requireAuth, requireRoles('admin'), (_req, res) => {
   res.download(DB_PATH, 'coaching.db');
+});
+
+// ───────────────────────────────────────────────────────────────────────────
+// ADMIN DEMO LINKS (Max-N Opens Per Shareable Link)
+// ───────────────────────────────────────────────────────────────────────────
+coreRouter.get('/admin/demo-links', requireAuth, requireRoles('admin'), (req: AuthedRequest, res) => {
+  if (!requireDirectAdmin(req, res)) return;
+  const links = db
+    .prepare('SELECT * FROM demo_links ORDER BY datetime(created_at) DESC')
+    .all();
+  res.json({ links });
+});
+
+coreRouter.post('/admin/demo-links', requireAuth, requireRoles('admin'), (req: AuthedRequest, res) => {
+  if (!requireDirectAdmin(req, res)) return;
+  const rawLabel = String(req.body?.label || 'Client Demo').trim();
+  const label = rawLabel.slice(0, 80) || 'Client Demo';
+  const parsedMax = Number(req.body?.maxOpens ?? 10);
+  const maxOpens = Number.isFinite(parsedMax) ? Math.min(1000, Math.max(1, Math.floor(parsedMax))) : 10;
+
+  const id = `dl-${uuidv4().slice(0, 8)}`;
+  const code = `cd-${crypto.randomBytes(5).toString('hex')}`;
+
+  db.prepare(
+    `INSERT INTO demo_links (id, code, label, max_opens, opens_count, is_active, created_by)
+     VALUES (?, ?, ?, ?, 0, 1, ?)`
+  ).run(id, code, label, maxOpens, req.user!.id);
+
+  const link = db.prepare('SELECT * FROM demo_links WHERE id = ?').get(id);
+  logActivity(req.user!, 'Demo Link Created', `Created ${label} (${code}) with max ${maxOpens} opens`);
+  res.json({ link });
+});
+
+coreRouter.patch('/admin/demo-links/:id', requireAuth, requireRoles('admin'), (req: AuthedRequest, res) => {
+  if (!requireDirectAdmin(req, res)) return;
+  const linkId = String(req.params.id);
+  const existing = db.prepare('SELECT * FROM demo_links WHERE id = ?').get(linkId) as any;
+  if (!existing) {
+    res.status(404).json({ error: 'Demo link not found.' });
+    return;
+  }
+
+  const nextActive =
+    typeof req.body?.isActive === 'boolean' ? (req.body.isActive ? 1 : 0) : existing.is_active;
+  const nextOpens = req.body?.reset === true ? 0 : existing.opens_count;
+  const parsedMax =
+    req.body?.maxOpens !== undefined ? Number(req.body.maxOpens) : existing.max_opens;
+  const nextMax = Number.isFinite(parsedMax)
+    ? Math.min(1000, Math.max(1, Math.floor(parsedMax)))
+    : existing.max_opens;
+
+  db.prepare(
+    `UPDATE demo_links
+     SET is_active = ?,
+         opens_count = ?,
+         max_opens = ?
+     WHERE id = ?`
+  ).run(nextActive, nextOpens, nextMax, linkId);
+
+  const link = db.prepare('SELECT * FROM demo_links WHERE id = ?').get(linkId);
+  res.json({ link });
+});
+
+coreRouter.delete('/admin/demo-links/:id', requireAuth, requireRoles('admin'), (req: AuthedRequest, res) => {
+  if (!requireDirectAdmin(req, res)) return;
+  const linkId = String(req.params.id);
+  db.prepare('DELETE FROM demo_links WHERE id = ?').run(linkId);
+  res.json({ success: true });
 });

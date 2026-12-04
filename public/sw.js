@@ -1,4 +1,4 @@
-const CACHE_NAME = 'coaching-demo-robotics-v2';
+const CACHE_NAME = 'coaching-demo-robotics-v3';
 const STATIC_ASSETS = ['/', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {

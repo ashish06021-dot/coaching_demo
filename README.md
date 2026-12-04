@@ -6,7 +6,7 @@ A full-stack, mobile-first PWA & desktop web application built for **Classes 1 t
 
 ## Key Capabilities
 - **3 Role-Isolated Panels Connected to One Real-Time SQLite Database + SSE Sync:**
-  - **Teacher / Admin Panel:** Institute KPIs, Teacher management & attendance, Student registration (with photo & parent linking), Daily Timetable (auto-notifies students & parents), Attendance register (auto-notifies parents on absence), Editable Syllabus CMS (`Board → Class → Subject → Chapter → Topic → Notes → Questions → Tests`), PDF Library & PYQ uploads, Study Planner, Homework review, Online/Descriptive Exam creation & grading, Admin-only Fee Management + PDF Receipts, Direct & Batch Announcements, JSON/SQLite Backups.
+  - **Teacher / Admin Panel:** Institute KPIs, Teacher management & attendance, Student registration (with photo & parent linking), Daily Timetable (auto-notifies students & parents), Attendance register (auto-notifies parents on absence), Editable Syllabus CMS (`Board → Class → Subject → Chapter → Topic → Notes → Questions → Tests`), PDF Library & PYQ uploads, Study Planner, Homework review, Online/Descriptive Exam creation & grading, Admin-only Fee Management + PDF Receipts, **Limited 10-Open Client Demo Link Generator (`/demo/<code>`)**, Direct & Batch Announcements, JSON/SQLite Backups.
   - **Student Panel:** My Classes, Subjects, Complete Syllabus progress tracker, NCERT & BSEB Digital Library (11 categories, inline PDF viewer + Download), PYQ Vault (year/board/solved filters + PDF download), Daily Study Planner, Homework submissions, Online MCQ & Descriptive Tests, Competitive Exam Zone (`Mathematics`, `Reasoning`, `GK / Bihar GK`, `English`, `Hindi` + Leaderboard), Bilingual AI Doubt Mentor & Step-by-Step Math Solver.
   - **Parent Panel:** Multi-child switcher strictly isolated to linked children, Monthly Attendance (`Conducted`, `Attended`, `Missed`, `%`, subject breakdown), Subject-wise progress, Homework status, Test marks, Upcoming exams, Daily schedule, Announcements, Fee Payment History + PDF Receipt Download, Direct Teacher Messaging, and Real-Time Notifications.
 
@@ -42,10 +42,18 @@ A full-stack, mobile-first PWA & desktop web application built for **Classes 1 t
 ---
 
 ## Verified Demo Accounts
-- **Admin (Full Access + Fees):** `admin@vidyaverse.in` / `Admin@123`
+- **Admin (Full Access + Fees + Demo Links):** `admin@vidyaverse.in` / `Admin@123`
 - **Teacher (Academic):** `anand@vidyaverse.in` / `Teacher@123`
 - **Student (Class 10 CBSE):** `aarav@vidyaverse.in` / `Student@123`
 - **Student (Class 12 BSEB Science):** `ananya@vidyaverse.in` / `Student@123`
 - **Student (Class 12 CBSE Arts):** `rohan@vidyaverse.in` / `Student@123`
 - **Parent (Aarav & Diya):** `rajesh.parent@vidyaverse.in` / `Parent@123`
 - **Parent (Ananya):** `sunita.parent@vidyaverse.in` / `Parent@123`
+
+---
+
+## Client Demo Links (Max 10 Opens Per Link)
+1. Sign in directly as **Admin** (`admin@vidyaverse.in` / `Admin@123`).
+2. Open **Demo Links (10x)** from the Overview or Sidebar.
+3. Click **Generate Link** (default `Max Opens = 10`) and share the generated `/demo/<code>` URL with your client.
+4. The client can test all 3 portals (`Teacher/Admin`, `Student`, `Parent`) via 1-click access up to **10 opens**; on the 11th open, the link automatically locks out until you reset or create a new link.

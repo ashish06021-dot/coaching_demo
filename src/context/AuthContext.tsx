@@ -1,6 +1,49 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { apiFetch, getStoredToken, setStoredToken } from '../api/client';
-import type { AuthUser, StudentProfile, TeacherProfile } from '../types/coaching';
+import {
+  apiFetch,
+  clearAllStoredTokens,
+  extractDemoCodeFromUrl,
+  getStoredToken,
+  setStoredToken,
+} from '../api/client';
+import type {
+  AuthUser,
+  DemoPortalAccount,
+  StudentProfile,
+  TeacherProfile,
+} from '../types/coaching';
+
+export interface DemoState {
+  mode: 'none' | 'loading' | 'granted' | 'blocked';
+  code: string | null;
+  label?: string;
+  opensCount?: number;
+  maxOpens?: number;
+  remaining?: number;
+  demoGrantToken?: string;
+  accounts?: Record<'teacher' | 'student' | 'parent', DemoPortalAccount[]> | null;
+  blockReason?: string;
+  blockStatus?: 'exhausted' | 'disabled' | 'invalid';
+  localDemoEnabled?: boolean;
+}
+
+const pendingDemoOpenRequests = new Map<string, Promise<{ ok: boolean; statusCode: number; data: any }>>();
+
+function openDemoLinkOnce(code: string) {
+  let req = pendingDemoOpenRequests.get(code);
+  if (!req) {
+    req = fetch('/api/demo-links/open', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    }).then(async (res) => {
+      const data = await res.json().catch(() => ({}));
+      return { ok: res.ok, statusCode: res.status, data };
+    });
+    pendingDemoOpenRequests.set(code, req);
+  }
+  return req;
+}
 
 interface NotificationItem {
   id: string;
@@ -14,6 +57,8 @@ interface NotificationItem {
 
 interface AuthContextValue {
   user: AuthUser | null;
+  isDemoSession: boolean;
+  demoState: DemoState;
   studentProfile: StudentProfile | null;
   teacherProfile: TeacherProfile | null;
   children: StudentProfile[];
@@ -21,6 +66,7 @@ interface AuthContextValue {
   setActiveChildId: (id: string) => void;
   loading: boolean;
   login: (email: string, password: string, expectedPanel?: 'teacher' | 'student' | 'parent') => Promise<void>;
+  enterDemoAccount: (email: string, expectedPanel?: 'teacher' | 'student' | 'parent') => Promise<void>;
   logout: () => void;
   notifications: NotificationItem[];
   unreadCount: number;
@@ -35,6 +81,11 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children: reactChildren }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [isDemoSession, setIsDemoSession] = useState(false);
+  const [demoState, setDemoState] = useState<DemoState>(() => {
+    const code = extractDemoCodeFromUrl();
+    return code ? { mode: 'loading', code } : { mode: 'none', code: null };
+  });
   const [studentProfile, setStudentProfile] = useState<StudentProfile | null>(null);
   const [teacherProfile, setTeacherProfile] = useState<TeacherProfile | null>(null);
   const [childrenList, setChildrenList] = useState<StudentProfile[]>([]);
@@ -56,7 +107,80 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  const applySessionData = useCallback(
+    async (data: any, saveToken = false) => {
+      if (saveToken && data.token) {
+        setStoredToken(data.token);
+      }
+      setUser(data.user);
+      setIsDemoSession(Boolean(data.isDemoSession));
+      setStudentProfile(data.studentProfile || null);
+      setTeacherProfile(data.teacherProfile || null);
+      const kids = data.children || [];
+      setChildrenList(kids);
+      if (kids.length > 0) setActiveChildId(kids[0].id);
+      else setActiveChildId(null);
+      await refreshNotifications();
+    },
+    [refreshNotifications]
+  );
+
   const hydrateSession = useCallback(async () => {
+    const code = extractDemoCodeFromUrl();
+    if (code) {
+      try {
+        const res = await openDemoLinkOnce(code);
+        if (!res.ok) {
+          clearAllStoredTokens();
+          setUser(null);
+          setIsDemoSession(false);
+          setDemoState({
+            mode: 'blocked',
+            code,
+            opensCount: res.data?.opensCount,
+            maxOpens: res.data?.maxOpens,
+            blockReason: res.data?.error || 'Demo link expired or invalid.',
+            blockStatus: res.data?.status || 'exhausted',
+          });
+          setLoading(false);
+          return;
+        }
+        setDemoState({
+          mode: 'granted',
+          code,
+          label: res.data.label,
+          opensCount: res.data.opensCount,
+          maxOpens: res.data.maxOpens,
+          remaining: res.data.remaining,
+          demoGrantToken: res.data.demoGrantToken,
+          accounts: res.data.accounts,
+        });
+      } catch {
+        setDemoState({
+          mode: 'blocked',
+          code,
+          blockReason: 'Unable to validate demo link with server.',
+          blockStatus: 'invalid',
+        });
+        setLoading(false);
+        return;
+      }
+    } else {
+      try {
+        const info = await apiFetch<{ localDemoEnabled: boolean; accounts: DemoState['accounts'] }>(
+          '/api/auth/local-demo-info'
+        );
+        setDemoState({
+          mode: 'none',
+          code: null,
+          localDemoEnabled: Boolean(info.localDemoEnabled),
+          accounts: info.accounts || null,
+        });
+      } catch {
+        setDemoState({ mode: 'none', code: null, localDemoEnabled: false, accounts: null });
+      }
+    }
+
     const token = getStoredToken();
     if (!token) {
       setLoading(false);
@@ -64,20 +188,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     try {
       const data = await apiFetch('/api/auth/me');
-      setUser(data.user);
-      setStudentProfile(data.studentProfile || null);
-      setTeacherProfile(data.teacherProfile || null);
-      const kids = data.children || [];
-      setChildrenList(kids);
-      if (kids.length > 0) setActiveChildId(kids[0].id);
-      await refreshNotifications();
+      await applySessionData(data, false);
     } catch {
       setStoredToken(null);
       setUser(null);
+      setIsDemoSession(false);
     } finally {
       setLoading(false);
     }
-  }, [refreshNotifications]);
+  }, [applySessionData]);
 
   useEffect(() => {
     hydrateSession();
@@ -117,20 +236,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       method: 'POST',
       body: JSON.stringify({ email, password, expectedPanel }),
     });
-    setStoredToken(data.token);
-    setUser(data.user);
-    setStudentProfile(data.studentProfile || null);
-    setTeacherProfile(data.teacherProfile || null);
-    const kids = data.children || [];
-    setChildrenList(kids);
-    if (kids.length > 0) setActiveChildId(kids[0].id);
-    else setActiveChildId(null);
-    await refreshNotifications();
+    await applySessionData(data, true);
+  };
+
+  const enterDemoAccount = async (email: string, expectedPanel?: 'teacher' | 'student' | 'parent') => {
+    if (demoState.mode === 'granted' && demoState.demoGrantToken) {
+      const data = await apiFetch('/api/demo-links/enter', {
+        method: 'POST',
+        body: JSON.stringify({
+          demoGrantToken: demoState.demoGrantToken,
+          email,
+          expectedPanel,
+        }),
+      });
+      await applySessionData(data, true);
+      return;
+    }
+
+    if (demoState.localDemoEnabled) {
+      const data = await apiFetch('/api/auth/local-demo-enter', {
+        method: 'POST',
+        body: JSON.stringify({ email, expectedPanel }),
+      });
+      await applySessionData(data, true);
+      return;
+    }
+
+    throw new Error('Valid demo link required for 1-click portal access.');
   };
 
   const logout = () => {
     setStoredToken(null);
     setUser(null);
+    setIsDemoSession(false);
     setStudentProfile(null);
     setTeacherProfile(null);
     setChildrenList([]);
@@ -148,6 +286,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <AuthContext.Provider
       value={{
         user,
+        isDemoSession,
+        demoState,
         studentProfile,
         teacherProfile,
         children: childrenList,
@@ -155,6 +295,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setActiveChildId,
         loading,
         login,
+        enterDemoAccount,
         logout,
         notifications,
         unreadCount,
