@@ -99,7 +99,7 @@ const ALLOWED_DEMO_EMAILS = new Set(
     .map((acc) => acc.email.toLowerCase())
 );
 
-function sendAuthSession(res: Response, user: any, expectedPanel?: string, demoCode?: string) {
+function sendAuthSession(res: Response, user: any, expectedPanel?: string, demoCode?: string, openDemo = false) {
   if (expectedPanel === 'teacher' && user.role !== 'admin' && user.role !== 'teacher') {
     res.status(403).json({ error: 'This account does not belong to the Teacher / Admin Panel.' });
     return;
@@ -122,7 +122,10 @@ function sendAuthSession(res: Response, user: any, expectedPanel?: string, demoC
     avatar_url: user.avatar_url,
   };
 
-  const token = signToken(safeUser, demoCode ? { demoCode } : undefined);
+  const token = signToken(safeUser, {
+    ...(demoCode ? { demoCode } : {}),
+    ...(openDemo ? { openDemo: true } : {}),
+  });
   const studentProfile = user.role === 'student' ? getStudentForUser(user.id) : null;
   const teacherProfile = user.role === 'teacher' || user.role === 'admin' ? getTeacherForUser(user.id) : null;
   const children = user.role === 'parent' ? getChildrenForParent(user.id) : [];
@@ -133,12 +136,12 @@ function sendAuthSession(res: Response, user: any, expectedPanel?: string, demoC
     studentProfile,
     teacherProfile,
     children,
-    isDemoSession: Boolean(demoCode),
+    isDemoSession: Boolean(demoCode || openDemo),
   });
 }
 
 function requireDirectAdmin(req: AuthedRequest, res: Response): boolean {
-  if (req.demoCode) {
+  if (req.demoCode || req.openDemo) {
     res.status(403).json({ error: 'Demo link management requires direct administrator sign-in.' });
     return false;
   }
@@ -164,19 +167,11 @@ coreRouter.post('/auth/login', (req, res) => {
   sendAuthSession(res, user, expectedPanel);
 });
 
-coreRouter.get('/auth/local-demo-info', (req, res) => {
-  if (!isDirectLocalhost(req)) {
-    res.json({ localDemoEnabled: false, accounts: null });
-    return;
-  }
-  res.json({ localDemoEnabled: true, accounts: DEMO_PORTAL_ACCOUNTS });
+coreRouter.get('/auth/local-demo-info', (_req, res) => {
+  res.json({ localDemoEnabled: true, openDemoEnabled: true, accounts: DEMO_PORTAL_ACCOUNTS });
 });
 
 coreRouter.post('/auth/local-demo-enter', (req, res) => {
-  if (!isDirectLocalhost(req)) {
-    res.status(403).json({ error: 'Local quick access is only available directly on localhost.' });
-    return;
-  }
   const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
   if (!ALLOWED_DEMO_EMAILS.has(cleanEmail)) {
     res.status(400).json({ error: 'Selected account is not available for quick demo.' });
@@ -187,7 +182,7 @@ coreRouter.post('/auth/local-demo-enter', (req, res) => {
     res.status(404).json({ error: 'Demo account not found.' });
     return;
   }
-  sendAuthSession(res, user, req.body?.expectedPanel);
+  sendAuthSession(res, user, req.body?.expectedPanel, undefined, !isDirectLocalhost(req));
 });
 
 coreRouter.post('/demo-links/open', (req, res) => {
@@ -283,7 +278,7 @@ coreRouter.get('/auth/me', requireAuth, (req: AuthedRequest, res) => {
     studentProfile,
     teacherProfile,
     children,
-    isDemoSession: Boolean(req.demoCode),
+    isDemoSession: Boolean(req.demoCode || req.openDemo),
   });
 });
 

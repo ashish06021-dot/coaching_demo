@@ -18,6 +18,7 @@ export interface AuthUser {
 export interface AuthedRequest extends Request {
   user?: AuthUser;
   demoCode?: string;
+  openDemo?: boolean;
 }
 
 export function hashPassword(password: string): string {
@@ -36,20 +37,21 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   return crypto.timingSafeEqual(derived, keyBuf);
 }
 
-export function signToken(user: AuthUser, extra?: { demoCode?: string }): string {
+export function signToken(user: AuthUser, extra?: { demoCode?: string; openDemo?: boolean }): string {
   const payload = Buffer.from(
     JSON.stringify({
       sub: user.id,
       role: user.role,
       exp: Date.now() + 1000 * 60 * 60 * 24 * 7,
       ...(extra?.demoCode ? { demoCode: extra.demoCode } : {}),
+      ...(extra?.openDemo ? { openDemo: true } : {}),
     })
   ).toString('base64url');
   const sig = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
   return `${payload}.${sig}`;
 }
 
-export function verifyToken(token: string): { sub: string; role: UserRole; exp: number; demoCode?: string } | null {
+export function verifyToken(token: string): { sub: string; role: UserRole; exp: number; demoCode?: string; openDemo?: boolean } | null {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [payload, sig] = parts;
@@ -161,6 +163,7 @@ export function requireAuth(req: AuthedRequest, res: Response, next: NextFunctio
   }
   req.user = row;
   req.demoCode = decoded.demoCode;
+  req.openDemo = Boolean(decoded.openDemo);
   next();
 }
 

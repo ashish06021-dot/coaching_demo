@@ -412,9 +412,7 @@ export const LoginScreen: React.FC = () => {
                 <div className="flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-cyan-300">
                   <Layers className="w-3.5 h-3.5" />
                   <span>
-                    {demoState.mode === 'granted'
-                      ? `1-Click Demo ${panel} Access`
-                      : `Local ${panel} Quick Access`}
+                    {`1-Click Demo ${panel} Access`}
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-400">
