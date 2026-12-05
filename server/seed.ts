@@ -44,19 +44,19 @@ export async function seedDatabaseIfEmpty() {
      VALUES (?, ?, ?, ?, ?, ?, ?)`
   );
 
-  insertUser.run(adminUserId, 'admin@vidyaverse.in', hashPassword('Admin@123'), 'admin', 'Dr. Arvind Verma (Director)', '+91 98765 00001', null);
-  insertUser.run(teacher1UserId, 'anand@vidyaverse.in', hashPassword('Teacher@123'), 'teacher', 'Prof. Anand Kumar', '+91 98765 11101', null);
-  insertUser.run(teacher2UserId, 'priya@vidyaverse.in', hashPassword('Teacher@123'), 'teacher', 'Meera Sharma', '+91 98765 11102', null);
-  insertUser.run(teacher3UserId, 'rakesh@vidyaverse.in', hashPassword('Teacher@123'), 'teacher', 'Rakesh Mishra', '+91 98765 11103', null);
+  insertUser.run(adminUserId, 'admin@vidyaverse.in', hashPassword('1234'), 'admin', 'Dr. Arvind Verma (Director)', '+91 98765 00001', null);
+  insertUser.run(teacher1UserId, 'anand@vidyaverse.in', hashPassword('1234'), 'teacher', 'Prof. Anand Kumar', '+91 98765 11101', null);
+  insertUser.run(teacher2UserId, 'priya@vidyaverse.in', hashPassword('1234'), 'teacher', 'Meera Sharma', '+91 98765 11102', null);
+  insertUser.run(teacher3UserId, 'rakesh@vidyaverse.in', hashPassword('1234'), 'teacher', 'Rakesh Mishra', '+91 98765 11103', null);
 
-  insertUser.run(stu1UserId, 'aarav@vidyaverse.in', hashPassword('Student@123'), 'student', 'Aarav Sharma', '+91 98765 22201', null);
-  insertUser.run(stu2UserId, 'ananya@vidyaverse.in', hashPassword('Student@123'), 'student', 'Ananya Verma', '+91 98765 22202', null);
-  insertUser.run(stu3UserId, 'rohan@vidyaverse.in', hashPassword('Student@123'), 'student', 'Rohan Singh', '+91 98765 22203', null);
-  insertUser.run(stu4UserId, 'diya@vidyaverse.in', hashPassword('Student@123'), 'student', 'Diya Sharma', '+91 98765 22204', null);
+  insertUser.run(stu1UserId, 'aarav@vidyaverse.in', hashPassword('1234'), 'student', 'Aarav Sharma', '+91 98765 22201', null);
+  insertUser.run(stu2UserId, 'ananya@vidyaverse.in', hashPassword('1234'), 'student', 'Ananya Verma', '+91 98765 22202', null);
+  insertUser.run(stu3UserId, 'rohan@vidyaverse.in', hashPassword('1234'), 'student', 'Rohan Singh', '+91 98765 22203', null);
+  insertUser.run(stu4UserId, 'diya@vidyaverse.in', hashPassword('1234'), 'student', 'Diya Sharma', '+91 98765 22204', null);
 
-  insertUser.run(par1UserId, 'rajesh.parent@vidyaverse.in', hashPassword('Parent@123'), 'parent', 'Rajesh Sharma', '+91 98765 33301', null);
-  insertUser.run(par2UserId, 'sunita.parent@vidyaverse.in', hashPassword('Parent@123'), 'parent', 'Sunita Verma', '+91 98765 33302', null);
-  insertUser.run(par3UserId, 'vikram.parent@vidyaverse.in', hashPassword('Parent@123'), 'parent', 'Vikram Singh', '+91 98765 33303', null);
+  insertUser.run(par1UserId, 'rajesh.parent@vidyaverse.in', hashPassword('1234'), 'parent', 'Rajesh Sharma', '+91 98765 33301', null);
+  insertUser.run(par2UserId, 'sunita.parent@vidyaverse.in', hashPassword('1234'), 'parent', 'Sunita Verma', '+91 98765 33302', null);
+  insertUser.run(par3UserId, 'vikram.parent@vidyaverse.in', hashPassword('1234'), 'parent', 'Vikram Singh', '+91 98765 33303', null);
 
   // 2. Teachers
   const insertTeacher = db.prepare(

@@ -41,19 +41,19 @@ A full-stack, mobile-first PWA & desktop web application built for **Classes 1 t
 
 ---
 
-## Verified Demo Accounts
-- **Admin (Full Access + Fees + Demo Links):** `admin@vidyaverse.in` / `Admin@123`
-- **Teacher (Academic):** `anand@vidyaverse.in` / `Teacher@123`
-- **Student (Class 10 CBSE):** `aarav@vidyaverse.in` / `Student@123`
-- **Student (Class 12 BSEB Science):** `ananya@vidyaverse.in` / `Student@123`
-- **Student (Class 12 CBSE Arts):** `rohan@vidyaverse.in` / `Student@123`
-- **Parent (Aarav & Diya):** `rajesh.parent@vidyaverse.in` / `Parent@123`
-- **Parent (Ananya):** `sunita.parent@vidyaverse.in` / `Parent@123`
+## Verified Demo Accounts (Easy Password: `1234`)
+- **Admin (Full Access + Fees + Demo Links):** `admin@vidyaverse.in` / `1234`
+- **Teacher (Academic):** `anand@vidyaverse.in` / `1234`
+- **Student (Class 10 CBSE):** `aarav@vidyaverse.in` / `1234`
+- **Student (Class 12 BSEB Science):** `ananya@vidyaverse.in` / `1234`
+- **Student (Class 12 CBSE Arts):** `rohan@vidyaverse.in` / `1234`
+- **Parent (Aarav & Diya):** `rajesh.parent@vidyaverse.in` / `1234`
+- **Parent (Ananya):** `sunita.parent@vidyaverse.in` / `1234`
 
 ---
 
 ## Client Demo Links (Max 10 Opens Per Link)
-1. Sign in directly as **Admin** (`admin@vidyaverse.in` / `Admin@123`).
+1. Sign in directly as **Admin** (`admin@vidyaverse.in` / `1234`).
 2. Open **Demo Links (10x)** from the Overview or Sidebar.
 3. Click **Generate Link** (default `Max Opens = 10`) and share the generated `/demo/<code>` URL with your client.
 4. The client can test all 3 portals (`Teacher/Admin`, `Student`, `Parent`) via 1-click access up to **10 opens**; on the 11th open, the link automatically locks out until you reset or create a new link.

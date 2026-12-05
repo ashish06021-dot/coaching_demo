@@ -700,7 +700,7 @@ coreRouter.post('/teachers', requireAuth, requireRoles('admin', 'teacher'), (req
 
   db.prepare(
     `INSERT INTO users (id, email, password_hash, role, full_name, phone) VALUES (?, ?, ?, 'teacher', ?, ?)`
-  ).run(userId, String(email).trim(), hashPassword(password || 'Teacher@123'), fullName.trim(), phone || '');
+  ).run(userId, String(email).trim(), hashPassword(password || '1234'), fullName.trim(), phone || '');
 
   db.prepare(
     `INSERT INTO teachers (id, user_id, employee_code, qualification, subjects_json, classes_json, schedule_summary, join_date, status)
@@ -930,7 +930,7 @@ coreRouter.post(
     db.prepare(
       `INSERT INTO users (id, email, password_hash, role, full_name, phone, avatar_url)
        VALUES (?, ?, ?, 'student', ?, ?, ?)`
-    ).run(stuUserId, String(email).trim(), hashPassword(password || 'Student@123'), fullName.trim(), phone || parentPhone, photoUrl);
+    ).run(stuUserId, String(email).trim(), hashPassword(password || '1234'), fullName.trim(), phone || parentPhone, photoUrl);
 
     const feeAmt = Number(monthlyFeeAmount) || 1800;
     const admDate = admissionDate || new Date().toISOString().slice(0, 10);
@@ -963,7 +963,7 @@ coreRouter.post(
         const pUserId = `usr-par-${uuidv4().slice(0, 8)}`;
         db.prepare(
           `INSERT INTO users (id, email, password_hash, role, full_name, phone) VALUES (?, ?, ?, 'parent', ?, ?)`
-        ).run(pUserId, pEmail, hashPassword('Parent@123'), parentName.trim(), parentPhone.trim());
+        ).run(pUserId, pEmail, hashPassword('1234'), parentName.trim(), parentPhone.trim());
         parentUser = { id: pUserId };
       }
       db.prepare(
